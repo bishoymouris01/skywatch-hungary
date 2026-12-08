@@ -4,7 +4,9 @@ name: ingest
 # Parquet. OpenSky outages are logged and the job exits 0; the next run simply tries again.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # Minutes 3, 13, ... 53: keeps the 10-minute cadence but avoids :00, when GitHub's
+    # scheduler is busiest and most likely to delay or drop runs.
+    - cron: "3-59/10 * * * *"
   workflow_dispatch:
 
 permissions:
