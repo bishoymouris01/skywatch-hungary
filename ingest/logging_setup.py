@@ -36,6 +36,23 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, default=str)
 
 
+def github_annotation(level: str, title: str, message: str) -> None:
+    """Emit a GitHub Actions annotation (shown on the run page) when running in Actions.
+
+    Lets a job that deliberately exits 0 on an OpenSky outage still flag the skipped run.
+
+    Args:
+        level: "notice", "warning" or "error".
+        title: Short annotation title.
+        message: Annotation text (single line).
+    """
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    clean = message.replace("\r", " ").replace("\n", " ")
+    sys.stdout.write(f"::{level} title={title}::{clean}\n")
+    sys.stdout.flush()
+
+
 def setup_logging(level: str | None = None) -> None:
     """Configure the root logger to emit JSON lines on stderr.
 

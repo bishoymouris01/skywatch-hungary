@@ -53,6 +53,17 @@ def test_main_exits_zero_on_outage(tmp_path, monkeypatch):
 
 
 @respx.mock
+def test_main_emits_github_annotation_on_auth_failure(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("OPENSKY_CLIENT_ID", "id")
+    monkeypatch.setenv("OPENSKY_CLIENT_SECRET", "wrong")
+    respx.post(TOKEN_URL).mock(return_value=httpx.Response(401, json={"error": "invalid_client"}))
+
+    assert fetch_states.main(["--out-dir", str(tmp_path)]) == 0
+    assert "::error title=OpenSky auth failed::" in capsys.readouterr().out
+
+
+@respx.mock
 def test_main_exits_zero_when_rate_limited(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENSKY_CLIENT_ID", "id")
     monkeypatch.setenv("OPENSKY_CLIENT_SECRET", "secret")

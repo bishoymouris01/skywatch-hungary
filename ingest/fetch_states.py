@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ingest.config import HUNGARY_BBOX, STATES_DIR, load_credentials
-from ingest.logging_setup import setup_logging
+from ingest.logging_setup import github_annotation, setup_logging
 from ingest.opensky_client import (
     OpenSkyAuthError,
     OpenSkyClient,
@@ -87,8 +87,10 @@ def main(argv: list[str] | None = None) -> int:
             fetch_snapshot(client, args.out_dir)
     except OpenSkyAuthError as exc:
         log.error("OpenSky authentication failed, skipping this run", extra={"error": str(exc)})
+        github_annotation("error", "OpenSky auth failed", str(exc))
     except OpenSkyError as exc:
         log.warning("OpenSky unavailable, skipping this run", extra={"error": str(exc)})
+        github_annotation("warning", "OpenSky unavailable", str(exc))
     return 0
 
 
