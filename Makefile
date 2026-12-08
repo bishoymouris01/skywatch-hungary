@@ -3,7 +3,7 @@
 
 DBT = cd transform && DBT_PROFILES_DIR=. uv run dbt
 
-.PHONY: install ingest flights aircraft-db compact record dbt dbt-sample docs app test lint format
+.PHONY: install ingest flights aircraft-db compact record dbt dbt-sample docs app app-dev test lint format
 
 install:            ## Install all dependency groups
 	uv sync --all-groups
@@ -36,6 +36,9 @@ docs:               ## Generate dbt docs
 
 app:                ## Run the Streamlit dashboard
 	uv run streamlit run app/streamlit_app.py
+
+app-dev:            ## Dashboard on a local recording: make app-dev DIR=data/local/dev/marts
+	SKYWATCH_MARTS_DIR=$(or $(DIR),data/local/dev/marts) uv run streamlit run app/streamlit_app.py
 
 test:               ## Unit tests (ingest client + dbt sessionization unit tests)
 	uv run pytest

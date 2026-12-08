@@ -1,0 +1,142 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="$$maplibre_css" rel="stylesheet">
+<script src="$$maplibre_js"></script>
+<script src="$$deck_js"></script>
+<style>
+  html, body { margin: 0; padding: 0; background: #0b0b0b; color: #efefef;
+    font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #wrap { position: relative; height: $$heightpx; border-radius: 8px; overflow: hidden; }
+  #map { position: absolute; inset: 0; }
+  .panel { position: absolute; background: rgba(25,25,25,0.88); border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 8px; padding: 8px 10px; z-index: 2; }
+  #controls { left: 10px; right: 10px; bottom: 10px; display: flex; gap: 10px; align-items: center; }
+  #controls button { background: #338ced; color: #fff; border: 0; border-radius: 6px; width: 34px;
+    height: 30px; cursor: pointer; font-size: 14px; }
+  #controls button:focus-visible, #controls input:focus-visible, #controls select:focus-visible {
+    outline: 2px solid #84b9f3; outline-offset: 2px; }
+  #slider { flex: 1; accent-color: #338ced; min-width: 60px; }
+  #clock { font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
+  #controls select { background: #191919; color: #efefef; border: 1px solid #474747; border-radius: 6px;
+    height: 30px; }
+  #legend { top: 10px; left: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .sw { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px;
+    vertical-align: middle; }
+  #count { top: 10px; right: 52px; color: #9c9c9c; }
+  #empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    color: #9c9c9c; z-index: 3; }
+  .deck-tooltip { font: 12px system-ui, sans-serif !important; }
+</style></head>
+<body>
+<div id="wrap">
+  <div id="map"></div>
+  <div id="legend" class="panel"></div>
+  <div id="count" class="panel"></div>
+  <div id="controls" class="panel">
+    <button id="play" aria-label="Play or pause">⏸</button>
+    <input id="slider" type="range" min="0" step="1" aria-label="Time">
+    <span id="clock"></span>
+    <select id="speed" aria-label="Playback speed">
+      <option value="30">30×</option><option value="60" selected>60×</option>
+      <option value="300">300×</option><option value="1200">1200×</option>
+    </select>
+  </div>
+  <div id="empty">No flight paths for this day.</div>
+</div>
+<script>
+const CFG = $$config;
+const TRIPS = $$trips;
+
+const legend = document.getElementById('legend');
+legend.innerHTML = CFG.legend.map(([label, color]) =>
+  `<div><span class="sw" style="background:${color}"></span>${label}</div>`).join('');
+
+if (!TRIPS.length) { document.getElementById('empty').style.display = 'flex'; }
+
+const fmt = new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Budapest', weekday: 'short',
+  hour: '2-digit', minute: '2-digit'});
+const slider = document.getElementById('slider');
+const clock = document.getElementById('clock');
+const playBtn = document.getElementById('play');
+const speedSel = document.getElementById('speed');
+const count = document.getElementById('count');
+slider.max = CFG.tEnd;
+
+// Interpolated head position of a run at relative time t, or null if not airborne then.
+function headAt(trip, t) {
+  const ts = trip.t;
+  if (t < ts[0] || t > ts[ts.length - 1]) return null;
+  let lo = 0, hi = ts.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= t) lo = mid; else hi = mid; }
+  const a = trip.p[lo], b = trip.p[hi];
+  const f = ts[hi] === ts[lo] ? 0 : (t - ts[lo]) / (ts[hi] - ts[lo]);
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
+
+const esc = s => String(s).replace(/[&<>"']/g,
+  c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+function tooltip({object}) {
+  if (!object) return null;
+  const trip = object.trip || object;
+  const alt = trip.alt == null ? '–' : `${Math.round(trip.alt).toLocaleString()} ft max`;
+  const spd = trip.spd == null ? '–' : `${Math.round(trip.spd)} kt avg`;
+  const mv = trip.mv ? ' · ' + esc(trip.mv.replace(/_/g, ' ')) : '';
+  return {html: `<b>${esc(trip.cs)}</b><br>${esc(trip.al || 'Unknown airline')}` +
+    `<br>${esc(trip.ty || 'Unknown type')}<br>${alt} · ${spd}<br>Phase: ${esc(trip.ph)}${mv}`,
+    style: {background: '#191919', color: '#efefef', border: '1px solid #474747', borderRadius: '6px'}};
+}
+
+const map = new maplibregl.Map({container: 'map', style: CFG.style, center: [CFG.view.longitude,
+  CFG.view.latitude], zoom: CFG.view.zoom, pitch: CFG.view.pitch, bearing: CFG.view.bearing,
+  attributionControl: {compact: true}, cooperativeGestures: true});
+const overlay = new deck.MapboxOverlay({interleaved: false, layers: [], getTooltip: tooltip});
+map.addControl(overlay);
+map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'top-right');
+
+let current = 0, playing = TRIPS.length > 0, last = performance.now();
+if (!playing) playBtn.textContent = '▶';
+
+function layers(t) {
+  const heads = [];
+  for (const trip of TRIPS) { const h = headAt(trip, t); if (h) heads.push({pos: h, trip}); }
+  count.textContent = `${heads.length} aircraft in the air`;
+  return [
+    new deck.TripsLayer({id: 'trips', data: TRIPS, getPath: d => d.p, getTimestamps: d => d.t,
+      getColor: d => d.c, widthMinPixels: 2, capRounded: true, jointRounded: true,
+      trailLength: CFG.trail, currentTime: t, fadeTrail: true, pickable: true}),
+    new deck.ScatterplotLayer({id: 'heads', data: heads, getPosition: d => d.pos,
+      getFillColor: d => d.trip.c, getLineColor: [25, 25, 25], lineWidthMinPixels: 2, stroked: true,
+      radiusMinPixels: 4, radiusMaxPixels: 6, getRadius: 400, pickable: true}),
+  ];
+}
+
+function render() {
+  overlay.setProps({layers: layers(current)});
+  slider.value = current;
+  clock.textContent = fmt.format(new Date((CFG.t0 + current) * 1000));
+}
+
+function tick(now) {
+  const dt = (now - last) / 1000; last = now;
+  if (playing && CFG.tEnd > 0) {
+    current += dt * Number(speedSel.value);
+    if (current > CFG.tEnd) current = 0;
+    render();
+  }
+  requestAnimationFrame(tick);
+}
+
+playBtn.addEventListener('click', () => { playing = !playing; playBtn.textContent = playing ? '⏸' : '▶'; });
+slider.addEventListener('input', () => { current = Number(slider.value); render(); });
+function showError(msg) {
+  const box = document.getElementById('empty');
+  box.textContent = `Map error: ${msg}`;
+  box.style.display = 'flex';
+}
+window.addEventListener('error', e => showError(e.message));
+map.on('error', e => showError(e.error ? e.error.message : 'basemap failed to load'));
+window.__skywatch = {map, overlay};
+map.on('load', () => { render(); requestAnimationFrame(tick); });
+</script>
+</body></html>
