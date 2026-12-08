@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: int_pings_sessionized
+    description: >
+      Every position report with the flight it belongs to. A new flight starts when an aircraft
+      has not been seen for more than `session_gap_minutes` (20) or takes off after a ground ping.
+      Uses LAG to find the gap and a running SUM of the "new flight" flag to number flights.
+    columns:
+      - name: flight_id
+        description: icao24 plus the UTC start time of the session, e.g. 471f9a-20261208T221312.
+        data_tests: [not_null]
+      - name: is_new_flight
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+
+  - name: int_flight_phases
+    description: >
+      Pings labelled with a flight phase (ground / climb / descent / cruise; thresholds
+      +-500 ft/min) and whether they fall inside Hungary's border polygon.
+    columns:
+      - name: flight_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_flight_segments')
+                field: flight_id
+      - name: phase
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ground", "climb", "descent", "cruise"]
+      - name: in_hungary
+        description: True if the position is inside the simplified Hungary border.
+        data_tests: [not_null]
+
+  - name: int_flight_segments
+    description: >
+      One row per sessionized flight: first/last seen, entry and exit points, altitude range,
+      duration, time observed inside Hungary, and a proximity-based guess at departure from /
+      arrival at a focus airport (within 30 km and below 8,000 ft at the first/last ping).
+    columns:
+      - name: flight_id
+        data_tests: [unique, not_null]
+      - name: duration_min
+        description: Minutes between first and last ping (a lower bound at 10-minute sampling).
+      - name: hungary_observed_min
+        description: Minutes between first and last ping inside Hungary (lower bound).

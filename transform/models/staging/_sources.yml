@@ -1,0 +1,44 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Raw Parquet files written by the ingest jobs (see ingest/). Read in place by DuckDB; nothing
+      is loaded into a database first.
+    tables:
+      - name: states
+        description: >
+          One row per aircraft per /states/all snapshot of the Hungary bounding box
+          (lamin 45.7, lamax 48.6, lomin 16.1, lomax 22.9). OpenSky units: metres, m/s, Unix seconds.
+        config:
+          meta:
+            external_location: >-
+              read_parquet('{{ var("data_dir") }}/raw/states/date=*/*.parquet',
+              hive_partitioning = true, union_by_name = true)
+          loaded_at_field: "to_timestamp(snapshot_time)"
+          freshness:
+            warn_after: { count: 1, period: hour }
+            error_after: { count: 6, period: hour }
+        columns:
+          - name: icao24
+            description: Unique ICAO 24-bit transponder address (hex).
+          - name: snapshot_time
+            description: The API response's `time` (Unix seconds) the state vectors are valid for.
+
+      - name: airport_flights
+        description: >
+          Arrivals and departures at LHBP and LHDC for one UTC day from /flights/arrival and
+          /flights/departure, fetched the following morning (OpenSky batch-processes these overnight).
+        config:
+          meta:
+            external_location: >-
+              read_parquet('{{ var("data_dir") }}/raw/airport_flights/date=*/*.parquet',
+              hive_partitioning = true, union_by_name = true)
+
+      - name: aircraft
+        description: >
+          Slim extract of the OpenSky aircraft database for aircraft seen in our snapshots
+          (built by ingest/fetch_aircraft_db.py).
+        config:
+          meta:
+            external_location: "read_parquet('{{ var(\"data_dir\") }}/reference/aircraft.parquet')"

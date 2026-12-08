@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: stg_states
+    description: >
+      Cleaned position reports: one row per aircraft per snapshot. Callsigns trimmed, units
+      converted to aviation units (ft, kt, ft/min), timestamps cast to UTC, rows without a
+      position or with a position older than 5 minutes dropped, duplicates removed.
+    data_tests:
+      - unique:
+          column_name: "icao24 || '-' || epoch(snapshot_ts)"
+      - within_bbox:
+          arguments:
+            lat_column: latitude
+            lon_column: longitude
+    columns:
+      - name: icao24
+        description: ICAO 24-bit transponder address, lowercase hex.
+        data_tests: [not_null]
+      - name: callsign
+        description: Callsign as broadcast (e.g. WZZ1234), trimmed; null if empty.
+      - name: snapshot_ts
+        description: Time (UTC) the snapshot's state vectors are valid for.
+        data_tests: [not_null]
+      - name: position_age_s
+        description: Seconds between the last position update and the snapshot time.
+      - name: latitude
+        description: WGS-84 latitude in degrees.
+        data_tests: [not_null]
+      - name: longitude
+        description: WGS-84 longitude in degrees.
+        data_tests: [not_null]
+      - name: altitude_ft
+        description: Barometric altitude in feet, falling back to geometric altitude.
+      - name: ground_speed_kt
+        description: Ground speed in knots (from m/s).
+      - name: vertical_rate_fpm
+        description: Vertical rate in feet per minute (from m/s); positive is climbing.
+      - name: on_ground
+        description: >
+          True if the transponder reports the aircraft on the ground, or reports no altitude at
+          all (typical of surface vehicles).
+        data_tests: [not_null]
+
+  - name: stg_airport_flights
+    description: >
+      Arrivals and departures at LHBP and LHDC, one row per (aircraft, airport, direction,
+      movement time). `other_airport` is the origin for arrivals and the destination for
+      departures, as estimated by OpenSky.
+    columns:
+      - name: airport_flight_id
+        description: Surrogate key icao24-airport-direction-movement epoch.
+        data_tests: [unique, not_null]
+      - name: airport
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["LHBP", "LHDC"]
+      - name: direction
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["arrival", "departure"]
+      - name: movement_ts
+        description: Landing time for arrivals, take-off time for departures (UTC).
+        data_tests: [not_null]
+
+  - name: stg_aircraft
+    description: >
+      Aircraft reference (registration, type, operator) for every aircraft we have seen, with a
+      dashboard category: widebody, narrowbody, regional, ga (incl. business jets), helicopter,
+      other or unknown.
+    columns:
+      - name: icao24
+        data_tests: [unique, not_null]
+      - name: aircraft_category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["widebody", "narrowbody", "regional", "ga", "helicopter", "other", "unknown"]

@@ -1,0 +1,112 @@
+version: 2
+
+models:
+  - name: fct_flights
+    description: >
+      One row per flight seen in the Hungary query box. Airline is derived from the ICAO
+      callsign prefix (seed airlines) or the registered operator; aircraft type from the OpenSky
+      aircraft database. movement_type says whether the flight landed at / took off from LHBP or
+      LHDC, stayed low elsewhere, or only flew over.
+    columns:
+      - name: flight_id
+        data_tests: [unique, not_null]
+      - name: icao24
+        data_tests: [not_null]
+      - name: airline_name
+        description: Airline name, the raw callsign prefix if unknown, or 'Private / other'.
+        data_tests: [not_null]
+      - name: aircraft_category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["widebody", "narrowbody", "regional", "ga", "helicopter", "other", "unknown"]
+      - name: touched_hungary
+        description: At least one ping inside Hungary's border (the box also covers neighbours).
+        data_tests: [not_null]
+      - name: movement_type
+        description: >
+          arrival / departure / arrival_departure at LHBP or LHDC, other_low_level (on the ground
+          or below 3,000 ft elsewhere), or overflight.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["arrival", "departure", "arrival_departure", "other_low_level", "overflight"]
+      - name: movement_source
+        description: opensky_flights (matched batch data), heuristic (proximity), or null.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["opensky_flights", "heuristic"]
+      - name: arrival_airport
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["LHBP", "LHDC"]
+      - name: departure_airport
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["LHBP", "LHDC"]
+
+  - name: mart_hourly_traffic
+    description: Flights, aircraft and pings inside Hungary per local (Europe/Budapest) date and hour.
+    data_tests:
+      - unique:
+          column_name: "date_local || '-' || hour_local"
+    columns:
+      - name: hour_local
+        data_tests: [not_null]
+
+  - name: mart_airline_share
+    description: Flights over Hungary per airline per local date, with each airline's share of the day.
+    data_tests:
+      - unique:
+          column_name: "date_local || '-' || airline_name"
+
+  - name: mart_corridors
+    description: >
+      Airborne position density per H3 cell (resolution 6) and local date, for the airspace
+      heatmap. Covers the whole query box.
+    columns:
+      - name: h3_cell
+        data_tests: [not_null]
+
+  - name: mart_altitude_distribution
+    description: Airborne pings over Hungary per 1,000 ft band and flight phase, per local date.
+    columns:
+      - name: phase
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["climb", "descent", "cruise"]
+
+  - name: mart_airport_daily
+    description: Daily arrivals, departures and connected airports for LHBP and LHDC (UTC days).
+    data_tests:
+      - unique:
+          column_name: "date_utc || '-' || airport"
+
+  - name: mart_airport_routes
+    description: Flights per origin (arrivals) or destination (departures) for LHBP and LHDC per UTC day.
+
+  - name: mart_rare_aircraft
+    description: >
+      Flights by aircraft types on the rare list (A380, An-124, C-17, ...) or seen on two or
+      fewer flights in the last 30 days of data.
+    columns:
+      - name: flight_id
+        data_tests: [unique, not_null]
+
+  - name: mart_flight_paths
+    description: >
+      Animated-map trails for the last 7 days: one row per run of same-phase pings of a flight,
+      with path [[lon, lat, altitude_m], ...] and matching Unix timestamps.
+    columns:
+      - name: flight_id
+        data_tests: [not_null]
+      - name: phase
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["ground", "climb", "descent", "cruise"]

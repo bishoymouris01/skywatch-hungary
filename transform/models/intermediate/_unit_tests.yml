@@ -1,0 +1,63 @@
+version: 2
+
+unit_tests:
+  - name: sessionization_splits_on_gap_and_takeoff
+    description: >
+      Aircraft aaaaaa: a 15-minute gap stays in the same flight, a 25-minute gap starts a new one.
+      Aircraft bbbbbb: ground -> airborne (take-off) after 10+ minutes on the ground starts a new
+      flight even without a gap. Aircraft cccccc: an on_ground flag flickering during a landing
+      roll does not split the flight.
+    model: int_pings_sessionized
+    given:
+      - input: ref('stg_states')
+        rows:
+          - { icao24: aaaaaa, snapshot_ts: "2026-12-08 10:00:00+00", on_ground: false }
+          - { icao24: aaaaaa, snapshot_ts: "2026-12-08 10:10:00+00", on_ground: false }
+          - { icao24: aaaaaa, snapshot_ts: "2026-12-08 10:25:00+00", on_ground: false }
+          - { icao24: aaaaaa, snapshot_ts: "2026-12-08 10:50:00+00", on_ground: false }
+          - { icao24: aaaaaa, snapshot_ts: "2026-12-08 11:00:00+00", on_ground: false }
+          - { icao24: bbbbbb, snapshot_ts: "2026-12-08 10:00:00+00", on_ground: true }
+          - { icao24: bbbbbb, snapshot_ts: "2026-12-08 10:10:00+00", on_ground: true }
+          - { icao24: bbbbbb, snapshot_ts: "2026-12-08 10:20:00+00", on_ground: false }
+          - { icao24: cccccc, snapshot_ts: "2026-12-08 10:00:00+00", on_ground: false }
+          - { icao24: cccccc, snapshot_ts: "2026-12-08 10:01:00+00", on_ground: true }
+          - { icao24: cccccc, snapshot_ts: "2026-12-08 10:02:00+00", on_ground: false }
+          - { icao24: cccccc, snapshot_ts: "2026-12-08 10:03:00+00", on_ground: true }
+    expect:
+      rows:
+        - { flight_id: aaaaaa-20261208T100000, snapshot_ts: "2026-12-08 10:00:00+00", is_new_flight: 1, flight_seq: 1 }
+        - { flight_id: aaaaaa-20261208T100000, snapshot_ts: "2026-12-08 10:10:00+00", is_new_flight: 0, flight_seq: 1 }
+        - { flight_id: aaaaaa-20261208T100000, snapshot_ts: "2026-12-08 10:25:00+00", is_new_flight: 0, flight_seq: 1 }
+        - { flight_id: aaaaaa-20261208T105000, snapshot_ts: "2026-12-08 10:50:00+00", is_new_flight: 1, flight_seq: 2 }
+        - { flight_id: aaaaaa-20261208T105000, snapshot_ts: "2026-12-08 11:00:00+00", is_new_flight: 0, flight_seq: 2 }
+        - { flight_id: bbbbbb-20261208T100000, snapshot_ts: "2026-12-08 10:00:00+00", is_new_flight: 1, flight_seq: 1 }
+        - { flight_id: bbbbbb-20261208T100000, snapshot_ts: "2026-12-08 10:10:00+00", is_new_flight: 0, flight_seq: 1 }
+        - { flight_id: bbbbbb-20261208T102000, snapshot_ts: "2026-12-08 10:20:00+00", is_new_flight: 1, flight_seq: 2 }
+        - { flight_id: cccccc-20261208T100000, snapshot_ts: "2026-12-08 10:00:00+00", is_new_flight: 1, flight_seq: 1 }
+        - { flight_id: cccccc-20261208T100000, snapshot_ts: "2026-12-08 10:01:00+00", is_new_flight: 0, flight_seq: 1 }
+        - { flight_id: cccccc-20261208T100000, snapshot_ts: "2026-12-08 10:02:00+00", is_new_flight: 0, flight_seq: 1 }
+        - { flight_id: cccccc-20261208T100000, snapshot_ts: "2026-12-08 10:03:00+00", is_new_flight: 0, flight_seq: 1 }
+
+  - name: phases_follow_vertical_rate_thresholds_and_border
+    description: >
+      +-500 ft/min thresholds decide climb/descent, ground wins over vertical rate, a missing
+      vertical rate counts as cruise, and in_hungary follows the border polygon.
+    model: int_flight_phases
+    given:
+      - input: ref('hungary_border')
+        rows:
+          - { country_code: HU, border_wkt: "POLYGON((18 46, 20 46, 20 48, 18 48, 18 46))" }
+      - input: ref('int_pings_sessionized')
+        rows:
+          - { flight_id: f1, snapshot_ts: "2026-12-08 10:00:00+00", latitude: 47.0, longitude: 19.0, vertical_rate_fpm: 1200, on_ground: false }
+          - { flight_id: f2, snapshot_ts: "2026-12-08 10:00:00+00", latitude: 47.0, longitude: 19.0, vertical_rate_fpm: -800, on_ground: false }
+          - { flight_id: f3, snapshot_ts: "2026-12-08 10:00:00+00", latitude: 47.0, longitude: 19.0, vertical_rate_fpm: 400, on_ground: false }
+          - { flight_id: f4, snapshot_ts: "2026-12-08 10:00:00+00", latitude: 47.0, longitude: 19.0, vertical_rate_fpm: 900, on_ground: true }
+          - { flight_id: f5, snapshot_ts: "2026-12-08 10:00:00+00", latitude: 48.3, longitude: 16.5, vertical_rate_fpm: null, on_ground: false }
+    expect:
+      rows:
+        - { flight_id: f1, phase: climb, in_hungary: true }
+        - { flight_id: f2, phase: descent, in_hungary: true }
+        - { flight_id: f3, phase: cruise, in_hungary: true }
+        - { flight_id: f4, phase: ground, in_hungary: true }
+        - { flight_id: f5, phase: cruise, in_hungary: false }

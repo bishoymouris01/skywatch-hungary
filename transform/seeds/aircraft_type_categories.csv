@@ -1,0 +1,148 @@
+typecode,type_name,aircraft_category
+A318,Airbus A318,narrowbody
+A319,Airbus A319,narrowbody
+A320,Airbus A320,narrowbody
+A321,Airbus A321,narrowbody
+A19N,Airbus A319neo,narrowbody
+A20N,Airbus A320neo,narrowbody
+A21N,Airbus A321neo,narrowbody
+BCS1,Airbus A220-100,narrowbody
+BCS3,Airbus A220-300,narrowbody
+B736,Boeing 737-600,narrowbody
+B737,Boeing 737-700,narrowbody
+B738,Boeing 737-800,narrowbody
+B739,Boeing 737-900,narrowbody
+B37M,Boeing 737 MAX 7,narrowbody
+B38M,Boeing 737 MAX 8,narrowbody
+B39M,Boeing 737 MAX 9,narrowbody
+B3XM,Boeing 737 MAX 10,narrowbody
+B752,Boeing 757-200,narrowbody
+B753,Boeing 757-300,narrowbody
+A306,Airbus A300-600,widebody
+A310,Airbus A310,widebody
+A332,Airbus A330-200,widebody
+A333,Airbus A330-300,widebody
+A338,Airbus A330-800neo,widebody
+A339,Airbus A330-900neo,widebody
+A343,Airbus A340-300,widebody
+A346,Airbus A340-600,widebody
+A359,Airbus A350-900,widebody
+A35K,Airbus A350-1000,widebody
+A388,Airbus A380-800,widebody
+B744,Boeing 747-400,widebody
+B748,Boeing 747-8,widebody
+B762,Boeing 767-200,widebody
+B763,Boeing 767-300,widebody
+B764,Boeing 767-400,widebody
+B772,Boeing 777-200,widebody
+B77L,Boeing 777-200LR / 777F,widebody
+B773,Boeing 777-300,widebody
+B77W,Boeing 777-300ER,widebody
+B778,Boeing 777-8,widebody
+B779,Boeing 777-9,widebody
+B788,Boeing 787-8,widebody
+B789,Boeing 787-9,widebody
+B78X,Boeing 787-10,widebody
+MD11,McDonnell Douglas MD-11,widebody
+A124,Antonov An-124 Ruslan,widebody
+IL76,Ilyushin Il-76,widebody
+C17,Boeing C-17 Globemaster III,widebody
+A400,Airbus A400M Atlas,widebody
+A3ST,Airbus Beluga,widebody
+A337,Airbus BelugaXL,widebody
+BLCF,Boeing 747 Dreamlifter,widebody
+AT43,ATR 42-300,regional
+AT45,ATR 42-500,regional
+AT46,ATR 42-600,regional
+AT72,ATR 72,regional
+AT75,ATR 72-500,regional
+AT76,ATR 72-600,regional
+DH8A,De Havilland Dash 8-100,regional
+DH8C,De Havilland Dash 8-300,regional
+DH8D,De Havilland Dash 8-400,regional
+CRJ2,Bombardier CRJ200,regional
+CRJ7,Bombardier CRJ700,regional
+CRJ9,Bombardier CRJ900,regional
+CRJX,Bombardier CRJ1000,regional
+E170,Embraer 170,regional
+E75L,Embraer 175,regional
+E75S,Embraer 175,regional
+E190,Embraer 190,regional
+E195,Embraer 195,regional
+E290,Embraer E190-E2,regional
+E295,Embraer E195-E2,regional
+SF34,Saab 340,regional
+SB20,Saab 2000,regional
+F100,Fokker 100,regional
+F70,Fokker 70,regional
+RJ85,Avro RJ85,regional
+RJ1H,Avro RJ100,regional
+SU95,Sukhoi Superjet 100,regional
+C130,Lockheed C-130 Hercules,regional
+C30J,Lockheed C-130J Super Hercules,regional
+C295,Airbus C295,regional
+C172,Cessna 172,ga
+C152,Cessna 152,ga
+C182,Cessna 182,ga
+C208,Cessna 208 Caravan,ga
+P28A,Piper PA-28,ga
+DA40,Diamond DA40,ga
+DA42,Diamond DA42,ga
+DA62,Diamond DA62,ga
+SR20,Cirrus SR20,ga
+SR22,Cirrus SR22,ga
+PC12,Pilatus PC-12,ga
+TBM9,Daher TBM 900,ga
+BE20,Beechcraft King Air 200,ga
+BE9L,Beechcraft King Air 90,ga
+C25A,Cessna Citation CJ2,ga
+C25B,Cessna Citation CJ3,ga
+C25C,Cessna Citation CJ4,ga
+C510,Cessna Citation Mustang,ga
+C525,Cessna CitationJet,ga
+C560,Cessna Citation V,ga
+C56X,Cessna Citation Excel,ga
+C68A,Cessna Citation Latitude,ga
+C700,Cessna Citation Longitude,ga
+E35L,Embraer Legacy 600,ga
+E50P,Embraer Phenom 100,ga
+E55P,Embraer Phenom 300,ga
+CL30,Bombardier Challenger 300,ga
+CL35,Bombardier Challenger 350,ga
+CL60,Bombardier Challenger 600,ga
+GLEX,Bombardier Global Express,ga
+GL5T,Bombardier Global 5000,ga
+GL7T,Bombardier Global 7500,ga
+GLF4,Gulfstream IV,ga
+GLF5,Gulfstream V,ga
+GLF6,Gulfstream G650,ga
+G280,Gulfstream G280,ga
+F2TH,Dassault Falcon 2000,ga
+F900,Dassault Falcon 900,ga
+FA7X,Dassault Falcon 7X,ga
+FA8X,Dassault Falcon 8X,ga
+LJ45,Learjet 45,ga
+LJ60,Learjet 60,ga
+PC24,Pilatus PC-24,ga
+HDJT,HondaJet,ga
+SF25,Scheibe SF 25 Falke (motor glider),ga
+EC35,Airbus Helicopters H135,helicopter
+EC45,Airbus Helicopters H145,helicopter
+EC30,Airbus Helicopters H130,helicopter
+EC55,Airbus Helicopters H155,helicopter
+EC75,Airbus Helicopters H175,helicopter
+AS50,Airbus Helicopters AS350,helicopter
+AS65,Airbus Helicopters AS365 Dauphin,helicopter
+A109,Leonardo AW109,helicopter
+A119,Leonardo AW119,helicopter
+A139,Leonardo AW139,helicopter
+A169,Leonardo AW169,helicopter
+B06,Bell 206,helicopter
+B407,Bell 407,helicopter
+B412,Bell 412,helicopter
+R44,Robinson R44,helicopter
+R22,Robinson R22,helicopter
+R66,Robinson R66,helicopter
+MI8,Mil Mi-8,helicopter
+H60,Sikorsky UH-60 Black Hawk,helicopter
+H64,Boeing AH-64 Apache,helicopter

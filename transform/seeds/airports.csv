@@ -1,0 +1,79 @@
+icao_code,airport_name,city,country,latitude,longitude,elevation_ft,is_focus
+LHBP,Budapest Ferenc Liszt International,Budapest,Hungary,47.4369,19.2556,495,true
+LHDC,Debrecen International,Debrecen,Hungary,47.4889,21.6153,359,true
+LOWW,Vienna International,Vienna,Austria,,,,false
+LZIB,Bratislava M. R. Stefanik,Bratislava,Slovakia,,,,false
+LKPR,Vaclav Havel Prague,Prague,Czech Republic,,,,false
+EPWA,Warsaw Chopin,Warsaw,Poland,,,,false
+EPKK,Krakow John Paul II,Krakow,Poland,,,,false
+LROP,Bucharest Henri Coanda,Bucharest,Romania,,,,false
+LRCL,Cluj-Napoca International,Cluj-Napoca,Romania,,,,false
+LRTR,Timisoara Traian Vuia,Timisoara,Romania,,,,false
+LYBE,Belgrade Nikola Tesla,Belgrade,Serbia,,,,false
+LDZA,Zagreb Franjo Tudman,Zagreb,Croatia,,,,false
+LJLJ,Ljubljana Joze Pucnik,Ljubljana,Slovenia,,,,false
+LBSF,Sofia,Sofia,Bulgaria,,,,false
+LGAV,Athens Eleftherios Venizelos,Athens,Greece,,,,false
+LTFM,Istanbul,Istanbul,Turkey,,,,false
+LTFJ,Istanbul Sabiha Gokcen,Istanbul,Turkey,,,,false
+LTAI,Antalya,Antalya,Turkey,,,,false
+EDDF,Frankfurt am Main,Frankfurt,Germany,,,,false
+EDDM,Munich,Munich,Germany,,,,false
+EDDB,Berlin Brandenburg,Berlin,Germany,,,,false
+EDDL,Dusseldorf,Dusseldorf,Germany,,,,false
+EDDK,Cologne Bonn,Cologne,Germany,,,,false
+EDDH,Hamburg,Hamburg,Germany,,,,false
+EDDS,Stuttgart,Stuttgart,Germany,,,,false
+EDDN,Nuremberg,Nuremberg,Germany,,,,false
+EDDP,Leipzig/Halle,Leipzig,Germany,,,,false
+LSZH,Zurich,Zurich,Switzerland,,,,false
+LSGG,Geneva,Geneva,Switzerland,,,,false
+LFPG,Paris Charles de Gaulle,Paris,France,,,,false
+LFPO,Paris Orly,Paris,France,,,,false
+LFMN,Nice Cote d'Azur,Nice,France,,,,false
+EHAM,Amsterdam Schiphol,Amsterdam,Netherlands,,,,false
+EHEH,Eindhoven,Eindhoven,Netherlands,,,,false
+EBBR,Brussels,Brussels,Belgium,,,,false
+EBCI,Brussels South Charleroi,Charleroi,Belgium,,,,false
+EGLL,London Heathrow,London,United Kingdom,,,,false
+EGKK,London Gatwick,London,United Kingdom,,,,false
+EGGW,London Luton,London,United Kingdom,,,,false
+EGSS,London Stansted,London,United Kingdom,,,,false
+EGCC,Manchester,Manchester,United Kingdom,,,,false
+EGBB,Birmingham,Birmingham,United Kingdom,,,,false
+EIDW,Dublin,Dublin,Ireland,,,,false
+LIRF,Rome Fiumicino,Rome,Italy,,,,false
+LIRA,Rome Ciampino,Rome,Italy,,,,false
+LIMC,Milan Malpensa,Milan,Italy,,,,false
+LIME,Milan Bergamo,Bergamo,Italy,,,,false
+LIPZ,Venice Marco Polo,Venice,Italy,,,,false
+LIRN,Naples,Naples,Italy,,,,false
+LICC,Catania,Catania,Italy,,,,false
+LEMD,Madrid Barajas,Madrid,Spain,,,,false
+LEBL,Barcelona El Prat,Barcelona,Spain,,,,false
+LEPA,Palma de Mallorca,Palma,Spain,,,,false
+LEMG,Malaga,Malaga,Spain,,,,false
+LPPT,Lisbon Humberto Delgado,Lisbon,Portugal,,,,false
+LMML,Malta International,Luqa,Malta,,,,false
+LCLK,Larnaca,Larnaca,Cyprus,,,,false
+EKCH,Copenhagen,Copenhagen,Denmark,,,,false
+ESSA,Stockholm Arlanda,Stockholm,Sweden,,,,false
+ENGM,Oslo Gardermoen,Oslo,Norway,,,,false
+EFHK,Helsinki-Vantaa,Helsinki,Finland,,,,false
+LLBG,Tel Aviv Ben Gurion,Tel Aviv,Israel,,,,false
+OMDB,Dubai International,Dubai,United Arab Emirates,,,,false
+OMAA,Abu Dhabi,Abu Dhabi,United Arab Emirates,,,,false
+OTHH,Doha Hamad,Doha,Qatar,,,,false
+HECA,Cairo,Cairo,Egypt,,,,false
+HEGN,Hurghada,Hurghada,Egypt,,,,false
+HESH,Sharm el-Sheikh,Sharm el-Sheikh,Egypt,,,,false
+GMMX,Marrakesh Menara,Marrakesh,Morocco,,,,false
+UKBB,Kyiv Boryspil,Kyiv,Ukraine,,,,false
+UBBB,Baku Heydar Aliyev,Baku,Azerbaijan,,,,false
+UGTB,Tbilisi,Tbilisi,Georgia,,,,false
+LUKK,Chisinau,Chisinau,Moldova,,,,false
+LWSK,Skopje,Skopje,North Macedonia,,,,false
+LATI,Tirana,Tirana,Albania,,,,false
+LQSA,Sarajevo,Sarajevo,Bosnia and Herzegovina,,,,false
+LYPG,Podgorica,Podgorica,Montenegro,,,,false
+BKPR,Pristina,Pristina,Kosovo,,,,false

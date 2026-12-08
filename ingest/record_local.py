@@ -1,7 +1,8 @@
 """Record high-frequency snapshots locally (e.g. every 15 s for 30 min) for smooth animation.
 
 Each poll costs 1 credit for the Hungary box, so ``--interval 15 --minutes 30`` uses ~120 credits.
-Snapshots are written in the same layout as the scheduled job, under ``<out-dir>/states/``.
+Snapshots use the same layout as ``data/`` (``<out-dir>/raw/states/``), so a recording dir can be
+used directly as the dbt ``data_dir``.
 
 Usage:
     uv run python -m ingest.record_local --interval 15 --minutes 30 [--out-dir data/local/rec]
@@ -37,7 +38,7 @@ def record(client: OpenSkyClient, out_dir: Path, interval_s: float, duration_s: 
     while time.monotonic() < deadline:
         started = time.monotonic()
         try:
-            if fetch_snapshot(client, out_dir / "states") is not None:
+            if fetch_snapshot(client, out_dir / "raw" / "states") is not None:
                 written += 1
         except OpenSkyRateLimited as exc:
             log.warning("credits exhausted, stopping", extra={"retry_after_s": exc.retry_after})

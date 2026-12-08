@@ -1,0 +1,50 @@
+# No secrets here: DuckDB is a local file. Run dbt from the transform/ folder.
+skywatch:
+  target: prod
+  outputs:
+    prod:
+      type: duckdb
+      path: target/skywatch.duckdb
+      threads: 4
+      external_root: ../data/marts
+      extensions:
+        - spatial
+        - name: h3
+          repo: community
+      settings:
+        TimeZone: UTC
+    sample:
+      type: duckdb
+      path: target/sample.duckdb
+      threads: 4
+      external_root: ../data/sample/marts
+      extensions:
+        - spatial
+        - name: h3
+          repo: community
+      settings:
+        TimeZone: UTC
+    unit:
+      # Scratch database for dbt unit tests run from pytest (models are built --empty).
+      type: duckdb
+      path: target/unit.duckdb
+      threads: 4
+      external_root: target/unit_marts
+      extensions:
+        - spatial
+        - name: h3
+          repo: community
+      settings:
+        TimeZone: UTC
+    dev:
+      # Points at a local recording; pass --vars '{data_dir: ../data/local/dev}'.
+      type: duckdb
+      path: target/dev.duckdb
+      threads: 4
+      external_root: ../data/local/dev/marts
+      extensions:
+        - spatial
+        - name: h3
+          repo: community
+      settings:
+        TimeZone: UTC

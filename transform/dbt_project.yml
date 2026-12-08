@@ -1,0 +1,58 @@
+name: skywatch
+version: "1.0.0"
+profile: skywatch
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Root of the data folder, relative to transform/. The `sample` target overrides it
+  # via --vars (see Makefile); a local recording dir can be used too.
+  data_dir: "../data"
+  # Sessionization: a gap longer than this between pings of one aircraft starts a new flight.
+  session_gap_minutes: 20
+  # A take-off only starts a new flight after at least this long on the ground.
+  min_ground_minutes: 10
+  # Flight-phase thresholds (feet per minute). See int_flight_phases.
+  climb_fpm: 500
+  descent_fpm: -500
+  # How many days of flight paths the animated map gets.
+  flight_path_days: 7
+  # Airport proximity heuristic used until OpenSky's batch arrival/departure data arrives.
+  airport_radius_km: 30
+  airport_max_altitude_ft: 8000
+  # H3 resolution for corridor binning (res 6 ~ 36 km2 per cell).
+  h3_resolution: 6
+
+seeds:
+  skywatch:
+    +schema: main
+    airlines:
+      +column_types:
+        icao_code: varchar
+        airline_name: varchar
+        country: varchar
+    hungary_border:
+      +column_types:
+        border_wkt: varchar
+
+models:
+  skywatch:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: external
+      +format: parquet
+
+tests:
+  skywatch:
+    +severity: error
