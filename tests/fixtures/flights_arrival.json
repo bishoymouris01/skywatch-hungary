@@ -1,0 +1,16 @@
+[
+  {
+    "icao24": "471f9a",
+    "firstSeen": 1796680000,
+    "estDepartureAirport": "EGGW",
+    "lastSeen": 1796689000,
+    "estArrivalAirport": "LHBP",
+    "callsign": "WZZ2202 ",
+    "estDepartureAirportHorizDistance": 1200,
+    "estDepartureAirportVertDistance": 40,
+    "estArrivalAirportHorizDistance": 900,
+    "estArrivalAirportVertDistance": 20,
+    "departureAirportCandidatesCount": 1,
+    "arrivalAirportCandidatesCount": 2
+  }
+]

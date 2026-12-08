@@ -1,0 +1,58 @@
+name: ingest
+
+# Every 10 minutes: one /states/all snapshot of the Hungary bbox (1 OpenSky credit) committed as
+# Parquet. OpenSky outages are logged and the job exits 0; the next run simply tries again.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  fetch-states:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install core dependencies only
+        run: uv sync --frozen --no-default-groups
+
+      - name: Fetch snapshot
+        env:
+          OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
+          OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
+        run: uv run --no-sync python -m ingest.fetch_states --require-auth
+
+      - name: Commit snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898273+github-actions[bot]@users.noreply.github.com"
+          git add data/raw/states
+          if git diff --cached --quiet; then
+            echo "No new snapshot, nothing to commit."
+            exit 0
+          fi
+          git commit -q -m "data: states snapshot $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+          for attempt in 1 2 3; do
+            if git pull -q --rebase origin main && git push -q origin HEAD:main; then
+              echo "Pushed on attempt ${attempt}."
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "::error::Could not push the snapshot after 3 attempts."
+          exit 1
