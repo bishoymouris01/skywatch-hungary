@@ -2,8 +2,9 @@
 
 Output: ``data/raw/states/date=YYYY-MM-DD/<unix_time>.parquet``
 
-Designed for a 10-minute cron: any OpenSky failure (outage, 429, token error) is logged and the
-process exits 0 so the next scheduled run simply tries again.
+Designed for a 10-minute schedule (an external cron calling workflow_dispatch): any OpenSky
+failure (outage, 429, token error) is logged and the process exits 0 so the next scheduled run
+simply tries again.
 
 Usage:
     uv run python -m ingest.fetch_states [--out-dir PATH] [--require-auth]
