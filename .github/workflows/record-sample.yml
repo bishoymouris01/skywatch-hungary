@@ -1,0 +1,111 @@
+name: record-sample
+
+# One-off, manual: records the committed sample dataset on a GitHub runner, so no local PC has to
+# stay on. Polls /states every 30 s for 2 hours (~240 credits), fetches one day of airport flights
+# (120 /flights credits) and the aircraft reference, then force-pushes the result to the temporary
+# `sample-data` branch. Run it in daylight (Budapest) for realistic traffic. The sample is then
+# checked locally with dbt and committed to main by hand; the branch can be deleted afterwards.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Recording length in minutes"
+        type: number
+        default: 120
+      interval:
+        description: "Seconds between /states polls (minimum 10)"
+        type: number
+        default: 30
+      flights_date:
+        description: "UTC day (YYYY-MM-DD) for airport flights; empty = 2 days ago (complete)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record-sample
+  cancel-in-progress: false
+
+env:
+  OUT_DIR: data/sample
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install core dependencies only
+        run: uv sync --frozen --no-default-groups
+
+      - name: Check OpenSky credentials
+        env:
+          OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
+          OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
+        run: |
+          if [ -z "$OPENSKY_CLIENT_ID" ] || [ -z "$OPENSKY_CLIENT_SECRET" ]; then
+            echo "::error::OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET secrets are missing."
+            exit 1
+          fi
+
+      - name: Record /states snapshots
+        env:
+          OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
+          OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
+          MINUTES: ${{ inputs.minutes }}
+          INTERVAL: ${{ inputs.interval }}
+        run: >-
+          uv run --no-sync python -m ingest.record_local
+          --interval "$INTERVAL" --minutes "$MINUTES" --out-dir "$OUT_DIR"
+
+      - name: Fetch airport flights
+        env:
+          OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
+          OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
+          FLIGHTS_DATE: ${{ inputs.flights_date }}
+        run: |
+          # OpenSky finishes processing a day's flights about a day later, so "yesterday" can
+          # still be incomplete in the morning; default to the day before.
+          day="${FLIGHTS_DATE:-$(date -u -d '2 days ago' +%Y-%m-%d)}"
+          uv run --no-sync python -m ingest.fetch_airport_flights --date "$day" \
+            --out-dir "$OUT_DIR/raw/airport_flights"
+
+      - name: Build aircraft reference
+        run: >-
+          uv run --no-sync python -m ingest.fetch_aircraft_db
+          --states-dir "$OUT_DIR/raw/states" --out "$OUT_DIR/reference/aircraft.parquet"
+
+      - name: Summarize
+        run: |
+          states=$(find "$OUT_DIR/raw/states" -name '*.parquet' 2>/dev/null | wc -l)
+          flights=$(find "$OUT_DIR/raw/airport_flights" -name '*.parquet' 2>/dev/null | wc -l)
+          {
+            echo "### Sample recording"
+            echo "- /states snapshots: ${states}"
+            echo "- airport flight files: ${flights}"
+            echo "- total size: $(du -sh "$OUT_DIR" | cut -f1)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$states" -eq 0 ]; then
+            echo "::error::No /states snapshots were recorded; nothing to push."
+            exit 1
+          fi
+
+      - name: Push to the sample-data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898273+github-actions[bot]@users.noreply.github.com"
+          git switch -c sample-data
+          git add "$OUT_DIR"
+          git commit -q -m "data: sample recording $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+          # Temporary branch owned by this workflow: a re-run replaces the previous recording.
+          git push -q --force origin HEAD:sample-data
