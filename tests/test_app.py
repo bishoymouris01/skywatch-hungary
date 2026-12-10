@@ -5,6 +5,7 @@ import re
 from datetime import date, datetime
 from pathlib import Path
 
+import httpx
 import pandas as pd
 import pytest
 
@@ -57,6 +58,95 @@ def test_falls_back_to_sample_when_live_is_empty(tmp_path):
 def test_no_data_anywhere(tmp_path):
     src = data.resolve_marts_dir(env={}, live_dir=tmp_path / "a", sample_dir=tmp_path / "b")
     assert src.mode == "none"
+
+
+def test_remote_marts_beat_sample_but_not_a_local_build(tmp_path):
+    live, remote, sample = tmp_path / "live", tmp_path / "remote", tmp_path / "sample"
+    _write_flights(remote / "fct_flights.parquet", 4)
+    _write_flights(sample / "fct_flights.parquet", 2)
+    src = data.resolve_marts_dir(env={}, live_dir=live, sample_dir=sample, remote_dir=remote)
+    assert src == data.MartSource(remote, "remote")
+
+    _write_flights(live / "fct_flights.parquet", 1)
+    src = data.resolve_marts_dir(env={}, live_dir=live, sample_dir=sample, remote_dir=remote)
+    assert src.mode == "live"
+
+
+def test_marts_url_default_override_and_off():
+    assert data.marts_url({}) == data.DEFAULT_MARTS_URL
+    assert data.marts_url({data.MARTS_URL_ENV: "https://x.test/m/"}) == "https://x.test/m"
+    assert data.marts_url({data.MARTS_URL_ENV: "off"}) is None
+
+
+# --- remote marts mirror ----------------------------------------------------------------------
+
+BASE = "https://marts.test/m"
+
+
+def _parquet_bytes(tmp_path: Path, n: int) -> bytes:
+    path = tmp_path / f"src-{n}.parquet"
+    _write_flights(path, n)
+    return path.read_bytes()
+
+
+def _mock_published(respx_mock, manifest, files: dict[str, bytes]):
+    respx_mock.get(f"{BASE}/manifest.json").respond(json=manifest)
+    return {
+        name: respx_mock.get(f"{BASE}/{name}").respond(content=body) for name, body in files.items()
+    }
+
+
+def test_sync_downloads_then_skips_unchanged_build(tmp_path, respx_mock):
+    cache = tmp_path / "cache"
+    body = _parquet_bytes(tmp_path, 3)
+    manifest = {"built_at": "2026-12-10T21:05:00Z", "files": ["fct_flights.parquet"]}
+    routes = _mock_published(respx_mock, manifest, {"fct_flights.parquet": body})
+
+    with httpx.Client() as client:
+        assert data.sync_remote_marts(BASE, cache, client) == cache
+        assert (cache / "fct_flights.parquet").read_bytes() == body
+        assert data.sync_remote_marts(BASE, cache, client) == cache
+
+    assert routes["fct_flights.parquet"].call_count == 1
+    assert not list(cache.glob("*.part"))
+
+
+def test_sync_redownloads_when_build_changes(tmp_path, respx_mock):
+    cache = tmp_path / "cache"
+    old, new = _parquet_bytes(tmp_path, 1), _parquet_bytes(tmp_path, 5)
+    files = ["fct_flights.parquet"]
+    _mock_published(respx_mock, {"built_at": "a", "files": files}, {files[0]: old})
+    with httpx.Client() as client:
+        data.sync_remote_marts(BASE, cache, client)
+    respx_mock.reset()
+    _mock_published(respx_mock, {"built_at": "b", "files": files}, {files[0]: new})
+    with httpx.Client() as client:
+        data.sync_remote_marts(BASE, cache, client)
+    assert (cache / "fct_flights.parquet").read_bytes() == new
+
+
+def test_sync_keeps_cache_when_offline(tmp_path, respx_mock):
+    cache = tmp_path / "cache"
+    _write_flights(cache / "fct_flights.parquet", 2)
+    respx_mock.get(f"{BASE}/manifest.json").mock(side_effect=httpx.ConnectError("down"))
+    with httpx.Client() as client:
+        assert data.sync_remote_marts(BASE, cache, client) == cache
+
+
+def test_sync_without_cache_or_network_returns_none(tmp_path, respx_mock):
+    respx_mock.get(f"{BASE}/manifest.json").respond(404)
+    with httpx.Client() as client:
+        assert data.sync_remote_marts(BASE, tmp_path / "cache", client) is None
+
+
+def test_sync_rejects_unsafe_file_names(tmp_path, respx_mock):
+    cache = tmp_path / "cache"
+    respx_mock.get(f"{BASE}/manifest.json").respond(
+        json={"built_at": "x", "files": ["../../evil.parquet"]}
+    )
+    with httpx.Client() as client:
+        assert data.sync_remote_marts(BASE, cache, client) is None
+    assert not (tmp_path / "evil.parquet").exists()
 
 
 def test_load_mart_missing_file_is_empty(tmp_path):

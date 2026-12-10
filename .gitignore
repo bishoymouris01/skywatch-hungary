@@ -20,6 +20,10 @@ logs/
 *.duckdb
 *.duckdb.wal
 
+# Prod marts are published to the orphan `marts` branch, never committed to main
+# (data/sample/marts is the committed sample and stays tracked).
+data/marts/*.parquet
+
 # Local caches / large downloads (full aircraft DB lives here, not in git)
 .cache/
 data/local/

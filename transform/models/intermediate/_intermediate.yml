@@ -50,3 +50,13 @@ models:
         description: Minutes between first and last ping (a lower bound at 10-minute sampling).
       - name: hungary_observed_min
         description: Minutes between first and last ping inside Hungary (lower bound).
+
+  - name: int_flights
+    description: >
+      One row per flight over the full history, enriched with airline, aircraft type and
+      movement type (see fct_flights for the columns). fct_flights publishes the last
+      `marts_window_days` days of it; mart_airline_share and mart_rare_aircraft read the full
+      history from here.
+    columns:
+      - name: flight_id
+        data_tests: [unique, not_null]

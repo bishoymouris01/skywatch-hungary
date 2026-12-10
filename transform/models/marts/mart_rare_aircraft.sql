@@ -3,7 +3,8 @@
 
 with flights as (
 
-    select * from {{ ref('fct_flights') }}
+    -- int_flights, not fct_flights: the 30-day count needs more than the 21-day window.
+    select * from {{ ref('int_flights') }}
     where typecode is not null
 
 ),

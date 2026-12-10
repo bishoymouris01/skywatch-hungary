@@ -6,7 +6,8 @@ models:
       One row per flight seen in the Hungary query box. Airline is derived from the ICAO
       callsign prefix (seed airlines) or the registered operator; aircraft type from the OpenSky
       aircraft database. movement_type says whether the flight landed at / took off from LHBP or
-      LHDC, stayed low elsewhere, or only flew over.
+      LHDC, stayed low elsewhere, or only flew over. Covers the last `marts_window_days` (21)
+      local days of data; the full history is in int_flights.
     columns:
       - name: flight_id
         data_tests: [unique, not_null]
@@ -67,13 +68,15 @@ models:
   - name: mart_corridors
     description: >
       Airborne position density per H3 cell (resolution 6) and local date, for the airspace
-      heatmap. Covers the whole query box.
+      heatmap. Covers the whole query box, for the last `marts_window_days` (21) local days.
     columns:
       - name: h3_cell
         data_tests: [not_null]
 
   - name: mart_altitude_distribution
-    description: Airborne pings over Hungary per 1,000 ft band and flight phase, per local date.
+    description: >
+      Airborne pings over Hungary per 1,000 ft band and flight phase, per local date, for the last
+      `marts_window_days` (21) local days.
     columns:
       - name: phase
         data_tests:

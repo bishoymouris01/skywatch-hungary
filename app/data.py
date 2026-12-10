@@ -5,14 +5,18 @@ Everything here is plain Python/pandas so it can be unit-tested without a Stream
 
 Mart directory resolution, first match wins:
 1. ``SKYWATCH_MARTS_DIR`` env var (e.g. a local recording: ``data/local/dev/marts``).
-2. ``data/marts`` if ``fct_flights.parquet`` there has rows (the live pipeline output).
-3. ``data/sample/marts`` (a fixed sample; the app shows a "Sample mode" banner).
+2. ``data/marts`` if ``fct_flights.parquet`` there has rows (a local ``dbt build --target prod``).
+3. The pipeline's published marts: the hourly workflow force-pushes them to the repo's ``marts``
+   branch, and :func:`sync_remote_marts` mirrors them into ``.cache/marts``.
+4. ``data/sample/marts`` (a fixed sample; the app shows a "Sample mode" banner).
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -21,6 +25,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 import duckdb
+import httpx
 import pandas as pd
 
 log = logging.getLogger("app.data")
@@ -28,7 +33,13 @@ log = logging.getLogger("app.data")
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LIVE_MARTS_DIR = REPO_ROOT / "data" / "marts"
 SAMPLE_MARTS_DIR = REPO_ROOT / "data" / "sample" / "marts"
+REMOTE_CACHE_DIR = REPO_ROOT / ".cache" / "marts"
 MARTS_DIR_ENV = "SKYWATCH_MARTS_DIR"
+# Base URL of the published marts (manifest.json + *.parquet). Set the env var to "off" to disable.
+MARTS_URL_ENV = "SKYWATCH_MARTS_URL"
+DEFAULT_MARTS_URL = "https://raw.githubusercontent.com/bishoymouris01/skywatch-hungary/marts"
+MANIFEST_NAME = "manifest.json"
+_MART_FILE = re.compile(r"^[a-z0-9_]+\.parquet$")
 
 LOCAL_TZ = ZoneInfo("Europe/Budapest")
 
@@ -56,7 +67,7 @@ DATE_COLUMNS: dict[str, str] = {
     "mart_rare_aircraft": "flight_date_local",
 }
 
-SourceMode = Literal["custom", "live", "sample", "none"]
+SourceMode = Literal["custom", "live", "remote", "sample", "none"]
 
 
 @dataclass(frozen=True)
@@ -71,7 +82,8 @@ class MartSource:
         """Short human-readable description for the sidebar."""
         return {
             "custom": f"Custom ({self.path.name} via {MARTS_DIR_ENV})",
-            "live": "Live pipeline (data/marts)",
+            "live": "Local build (data/marts)",
+            "remote": "Live pipeline (refreshed hourly)",
             "sample": "Sample data (data/sample/marts)",
             "none": "No data found",
         }[self.mode]
@@ -92,17 +104,81 @@ def _parquet_rows(path: Path) -> int:
     return int(row[0]) if row else 0
 
 
+def marts_url(env: Mapping[str, str] | None = None) -> str | None:
+    """Base URL of the published marts, or None when disabled (``SKYWATCH_MARTS_URL=off``)."""
+    env = os.environ if env is None else env
+    url = env.get(MARTS_URL_ENV, DEFAULT_MARTS_URL).strip().rstrip("/")
+    return None if url.lower() in {"", "off", "none"} else url
+
+
+def sync_remote_marts(
+    base_url: str, cache_dir: Path = REMOTE_CACHE_DIR, client: httpx.Client | None = None
+) -> Path | None:
+    """Mirror the published marts into ``cache_dir``; files are fetched only when the build changed.
+
+    Reads ``manifest.json`` (``built_at`` plus the file list) and compares it with the cached
+    copy. The manifest is written last, so an interrupted download is retried on the next call.
+    Network or format errors are logged and the existing cache, if any, is kept.
+
+    Args:
+        base_url: URL the manifest and the Parquet files live under.
+        cache_dir: Local mirror directory.
+        client: HTTP client to use (a short-lived one is created if omitted).
+
+    Returns:
+        ``cache_dir`` if it holds a ``fct_flights.parquet``, else None.
+    """
+    own_client = client is None
+    http = client or httpx.Client(timeout=30, follow_redirects=True)
+    try:
+        response = http.get(f"{base_url}/{MANIFEST_NAME}")
+        response.raise_for_status()
+        manifest = response.json()
+        files = [str(name) for name in manifest["files"]]
+        if bad := [name for name in files if not _MART_FILE.match(name)]:
+            raise ValueError(f"unexpected file names in manifest: {bad}")
+        local_manifest = cache_dir / MANIFEST_NAME
+        cached = json.loads(local_manifest.read_text()) if local_manifest.is_file() else {}
+        if cached.get("built_at") == manifest.get("built_at"):
+            log.info("remote marts unchanged", extra={"built_at": manifest.get("built_at")})
+        else:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            for name in files:
+                part = cache_dir / f"{name}.part"
+                with http.stream("GET", f"{base_url}/{name}") as file_response:
+                    file_response.raise_for_status()
+                    with part.open("wb") as fh:
+                        for chunk in file_response.iter_bytes(1 << 20):
+                            fh.write(chunk)
+                part.replace(cache_dir / name)
+            local_manifest.write_text(json.dumps(manifest))
+            log.info(
+                "remote marts downloaded",
+                extra={"built_at": manifest.get("built_at"), "files": len(files)},
+            )
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, OSError) as exc:
+        log.warning("remote marts unavailable", extra={"url": base_url, "error": str(exc)})
+    finally:
+        if own_client:
+            http.close()
+    return cache_dir if (cache_dir / "fct_flights.parquet").is_file() else None
+
+
 def resolve_marts_dir(
     env: Mapping[str, str] | None = None,
     live_dir: Path = LIVE_MARTS_DIR,
     sample_dir: Path = SAMPLE_MARTS_DIR,
+    remote_dir: Path | None = None,
 ) -> MartSource:
-    """Pick the marts directory: env override, then live marts with data, then the sample.
+    """Pick the marts directory: env override, local build, published marts, then the sample.
+
+    Makes no network calls: pass the result of :func:`sync_remote_marts` as ``remote_dir``.
 
     Args:
         env: Environment mapping (defaults to ``os.environ``).
-        live_dir: Directory of the live marts.
+        live_dir: Directory of a local prod build.
         sample_dir: Directory of the sample marts.
+        remote_dir: Local mirror of the published marts, if one is available.
 
     Returns:
         The chosen directory and the mode it was chosen in.
@@ -116,6 +192,8 @@ def resolve_marts_dir(
         return MartSource(path=path, mode="custom")
     if _parquet_rows(live_dir / "fct_flights.parquet") > 0:
         return MartSource(path=live_dir, mode="live")
+    if remote_dir is not None and _parquet_rows(remote_dir / "fct_flights.parquet") > 0:
+        return MartSource(path=remote_dir, mode="remote")
     if _parquet_rows(sample_dir / "fct_flights.parquet") > 0:
         return MartSource(path=sample_dir, mode="sample")
     return MartSource(path=live_dir, mode="none")

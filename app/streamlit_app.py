@@ -1,7 +1,9 @@
 """SkyWatch Hungary: Streamlit dashboard over the dbt marts.
 
 Run from the repo root:  uv run streamlit run app/streamlit_app.py
-Point it at another marts folder (e.g. a local recording) with SKYWATCH_MARTS_DIR.
+Point it at another marts folder (e.g. a local recording) with SKYWATCH_MARTS_DIR. Without a local
+build in data/marts it reads the hourly marts the pipeline publishes to the repo's `marts` branch
+(SKYWATCH_MARTS_URL=off disables that), and falls back to the committed sample.
 """
 
 from __future__ import annotations
@@ -43,6 +45,24 @@ def _init_logging() -> bool:
     """Configure JSON logging once per server process."""
     setup_logging()
     return True
+
+
+@st.cache_data(ttl=900, show_spinner="Checking for new data…")
+def remote_marts_dir() -> str | None:
+    """Mirror the hourly published marts locally, at most every 15 minutes."""
+    url = data.marts_url()
+    if url is None:
+        return None
+    synced = data.sync_remote_marts(url)
+    return str(synced) if synced else None
+
+
+def resolve_source() -> data.MartSource:
+    """Local builds first; only without one are the published marts fetched over the network."""
+    source = data.resolve_marts_dir()
+    if source.mode in {"sample", "none"} and (remote := remote_marts_dir()):
+        source = data.resolve_marts_dir(remote_dir=Path(remote))
+    return source
 
 
 @st.cache_data(ttl=600, show_spinner="Loading marts…")
@@ -335,7 +355,7 @@ Code under the MIT license.
 def main() -> None:
     """Build the page."""
     _init_logging()
-    source = data.resolve_marts_dir()
+    source = resolve_source()
     marts = load_marts(str(source.path), data.mart_version(source.path))
     flights_all = marts["fct_flights"]
 

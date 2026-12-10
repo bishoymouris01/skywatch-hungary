@@ -23,6 +23,9 @@ vars:
   # Flight-phase thresholds (feet per minute). See int_flight_phases.
   climb_fpm: 500
   descent_fpm: -500
+  # Rolling window (local days, anchored on the newest data) for the large per-flight marts:
+  # fct_flights, mart_corridors, mart_altitude_distribution. Daily summaries keep full history.
+  marts_window_days: 21
   # How many days of flight paths the animated map gets.
   flight_path_days: 7
   # Airport proximity heuristic used until OpenSky's batch arrival/departure data arrives.
