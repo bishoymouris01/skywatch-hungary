@@ -1,0 +1,124 @@
+name: daily
+
+# Daily at 04:30 UTC:
+#   1. airport flights (LHBP/LHDC arrivals + departures) from OpenSky's batch data,
+#   2. the aircraft reference, from the full OpenSky aircraft CSV (kept in actions/cache),
+#   3. compaction of finished days' snapshot files into one Parquet per day,
+#   4. commit of that raw data to main,
+#   5. dbt source freshness (warn only), dbt build, dbt docs, uploaded as artifacts,
+#   6. publication of the marts to the `marts` branch.
+# OpenSky or CSV-download outages are logged and skipped (exit 0); only code errors fail.
+#
+# Triggered externally by a cron-job.org job (workflow_dispatch), like ingest.yml; the schedule
+# is a backup. A second run on the same day is cheap: existing flight files are not refetched.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 4 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+env:
+  DBT_PROFILES_DIR: ${{ github.workspace }}/transform
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install core + dbt dependencies
+        run: uv sync --frozen --no-default-groups --group dbt
+
+      - name: Fetch airport flights
+        env:
+          OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
+          OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
+        run: |
+          # OpenSky finishes processing a day's flights about a day later, so yesterday can still
+          # be incomplete at 04:30; fetch the day before (120 credits). Three days ago is a no-op
+          # unless an outage left it missing, because existing files are skipped.
+          for ago in 3 2; do
+            uv run --no-sync python -m ingest.fetch_airport_flights \
+              --date "$(date -u -d "${ago} days ago" +%Y-%m-%d)"
+          done
+
+      - name: Month key for the aircraft database cache
+        id: month
+        run: echo "key=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the full aircraft database
+        uses: actions/cache@v6.1.0
+        with:
+          path: .cache/aircraft-db
+          key: aircraft-db-${{ steps.month.outputs.key }}
+
+      - name: Refresh the aircraft reference
+        run: uv run --no-sync python -m ingest.fetch_aircraft_db
+
+      - name: Compact finished days
+        run: |
+          # Every day before today that still has small snapshot files: normally just yesterday,
+          # but a missed run is caught up here. Today is never compacted (files still arrive).
+          today="$(date -u +%Y-%m-%d)"
+          for dir in data/raw/states/date=*; do
+            day="${dir##*=}"
+            [[ "$day" < "$today" ]] || continue
+            if find "$dir" -name '*.parquet' ! -name compacted.parquet | grep -q .; then
+              uv run --no-sync python -m ingest.compact --date "$day"
+            fi
+          done
+
+      - name: Commit raw data
+        run: >-
+          bash .github/scripts/commit-and-push.sh
+          "data: daily flights, aircraft reference, compaction $(date -u +%Y-%m-%d) [skip ci]"
+          data/raw data/reference
+
+      - name: dbt source freshness (warn only)
+        working-directory: transform
+        run: |
+          mkdir -p target
+          if ! uv run --no-sync dbt source freshness --target prod; then
+            echo "::warning::Raw data is stale (no snapshot for over 6 hours); see sources.json."
+          fi
+
+      - name: dbt build (prod)
+        working-directory: transform
+        run: |
+          mkdir -p ../data/marts
+          uv run --no-sync dbt build --target prod
+
+      - name: dbt docs
+        working-directory: transform
+        run: uv run --no-sync dbt docs generate --target prod
+
+      - name: Upload dbt results and docs
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dbt-daily
+          path: |
+            transform/target/run_results.json
+            transform/target/sources.json
+            transform/target/manifest.json
+            transform/target/catalog.json
+            transform/target/index.html
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Publish marts
+        run: bash .github/scripts/publish-marts.sh

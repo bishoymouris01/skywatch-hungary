@@ -1,0 +1,57 @@
+name: refresh
+
+# Hourly: rebuild and test the prod marts from the committed raw data, then publish them to the
+# orphan `marts` branch (see .github/scripts/publish-marts.sh). Nothing is committed to main.
+#
+# Triggered externally: a cron-job.org job POSTs to this workflow's workflow_dispatch API at :05
+# every hour, as for ingest.yml. The schedule below is only a backup, because GitHub's scheduler
+# proved unreliable here; a duplicate run just republishes the same marts.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "5 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+env:
+  DBT_PROFILES_DIR: ${{ github.workspace }}/transform
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install dbt dependencies
+        run: uv sync --frozen --no-default-groups --group dbt
+
+      - name: dbt build (prod)
+        working-directory: transform
+        run: |
+          mkdir -p target ../data/marts
+          uv run --no-sync dbt build --target prod
+
+      - name: Publish marts
+        run: bash .github/scripts/publish-marts.sh
+
+      - name: Upload dbt results
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dbt-refresh-results
+          path: transform/target/run_results.json
+          if-no-files-found: ignore
+          retention-days: 7
