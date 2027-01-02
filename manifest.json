@@ -1,0 +1,15 @@
+{
+  "built_at": "2027-01-02T14:05:46Z",
+  "source_commit": "ea2add8986facad33503dea6f5d32ed0e4cddf01",
+  "files": [
+    "fct_flights.parquet",
+    "mart_airline_share.parquet",
+    "mart_airport_daily.parquet",
+    "mart_airport_routes.parquet",
+    "mart_altitude_distribution.parquet",
+    "mart_corridors.parquet",
+    "mart_flight_paths.parquet",
+    "mart_hourly_traffic.parquet",
+    "mart_rare_aircraft.parquet"
+  ]
+}
